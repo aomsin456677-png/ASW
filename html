@@ -1,0 +1,574 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaGuard SmartStation</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #f5f7fa;
+    color: #17202a;
+    font-family: system-ui, Tahoma, sans-serif;
+    padding: 18px;
+}
+
+.ag-card {
+    max-width: 780px;
+    margin: auto;
+    background: white;
+    border: 1px solid #dfe5e9;
+    border-radius: 24px;
+    padding: clamp(16px, 4vw, 30px);
+    box-shadow: 0 8px 30px #18334a09;
+}
+
+h1 {
+    font-size: clamp(22px, 4vw, 32px);
+    margin: 0;
+    color: #102c46;
+}
+
+.sub {
+    color: #64748b;
+    margin: 5px 0 24px;
+}
+
+.line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-weight: 600;
+}
+
+output {
+    font-size: 28px;
+    color: #153c65;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #2563eb;
+    margin: 20px 0 5px;
+    cursor: pointer;
+}
+
+.ticks {
+    display: flex;
+    justify-content: space-between;
+    color: #64748b;
+    margin-bottom: 18px;
+}
+
+svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 16px;
+    background: #e7eee3;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 18px 0;
+    font-size: 14px;
+}
+
+.dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.stat {
+    border: 1px solid #e1e5eb;
+    border-radius: 15px;
+    padding: 15px;
+}
+
+.stat span {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.stat strong {
+    display: block;
+    font-size: clamp(23px, 5vw, 32px);
+    margin-top: 8px;
+}
+
+.note {
+    font-size: 13px;
+    color: #64748b;
+    line-height: 1.7;
+}
+
+.result {
+    background: #f3f7fb;
+    padding: 15px;
+    border-radius: 12px;
+    margin-top: 15px;
+    line-height: 1.7;
+}
+
+.bar {
+    height: 9px;
+    background: #dde5ec;
+    border-radius: 20px;
+    overflow: hidden;
+    margin-top: 10px;
+}
+
+.bar div {
+    height: 100%;
+    background: #297caa;
+    transition: width 0.2s;
+}
+
+button {
+    border: 1px solid #dbe2e8;
+    border-radius: 10px;
+    background: white;
+    padding: 10px 16px;
+    font: inherit;
+    cursor: pointer;
+    margin-top: 12px;
+}
+
+button:hover {
+    background: #eef5ff;
+}
+
+button:focus-visible,
+input:focus-visible {
+    outline: 3px solid #93c5fd;
+}
+</style>
+</head>
+
+<body>
+
+<main class="ag-card">
+
+    <h1>📍 AquaGuard SmartStation</h1>
+
+    <p class="sub">
+        แบบจำลองการเลือกจุดตรวจสารหนูเพิ่มเติม
+    </p>
+
+    <div class="line">
+        <label for="budget">
+            จำนวนจุดที่สามารถตรวจเพิ่ม
+        </label>
+
+        <output id="count" for="budget">
+            1 จุด
+        </output>
+    </div>
+
+    <input
+        id="budget"
+        type="range"
+        min="1"
+        max="5"
+        step="1"
+        value="1"
+    >
+
+    <div class="ticks">
+        <span>1</span>
+        <span>2</span>
+        <span>3</span>
+        <span>4</span>
+        <span>5</span>
+    </div>
+
+    <!-- แผนที่แม่น้ำจำลอง -->
+
+    <svg
+        id="map"
+        viewBox="0 0 600 440"
+        role="img"
+        aria-label="แผนที่แม่น้ำและสถานีตรวจวัดจำลอง"
+    >
+
+        <g id="terrain"></g>
+
+        <!-- ขอบแม่น้ำ -->
+
+        <path
+            id="river"
+            d="M 25 48 C 150 0 156 250 290 220 S 410 225 575 365"
+            fill="none"
+            stroke="#afd4e7"
+            stroke-width="49"
+            stroke-linecap="round"
+        />
+
+        <!-- เส้นแม่น้ำ -->
+
+        <path
+            d="M 25 48 C 150 0 156 250 290 220 S 410 225 575 365"
+            fill="none"
+            stroke="#4b92c4"
+            stroke-width="29"
+            stroke-linecap="round"
+        />
+
+        <g id="villages"></g>
+        <g id="markers"></g>
+
+        <text
+            x="18"
+            y="420"
+            fill="#526477"
+            font-size="15"
+        >
+            พื้นที่และตำแหน่งสมมติสำหรับสาธิต
+        </text>
+
+    </svg>
+
+    <!-- คำอธิบายสัญลักษณ์ -->
+
+    <div class="legend">
+
+        <span>
+            <i class="dot" style="background:#315be4"></i>
+            จุดตรวจเดิม
+        </span>
+
+        <span>
+            <i class="dot" style="background:#e36a2e"></i>
+            จุดเสนอเพิ่มเติม
+        </span>
+
+        <span>
+            <i class="dot" style="background:#98a4b5"></i>
+            จุดทางเลือก
+        </span>
+
+    </div>
+
+    <!-- สรุปผลการคำนวณ -->
+
+    <div class="stats" aria-live="polite">
+
+        <div class="stat">
+            <span>สถานีตรวจเดิม</span>
+            <strong>3 จุด</strong>
+        </div>
+
+        <div class="stat">
+            <span>สถานีหลังเพิ่มจุดตรวจ</span>
+            <strong id="total"></strong>
+        </div>
+
+        <div class="stat">
+            <span>ความครอบคลุมก่อนเพิ่ม</span>
+            <strong id="before"></strong>
+        </div>
+
+        <div class="stat">
+            <span>ความครอบคลุมหลังเพิ่ม</span>
+            <strong id="after"></strong>
+        </div>
+
+    </div>
+
+    <div class="result">
+
+        <b>ผลการคำนวณตำแหน่งที่เหมาะสม</b>
+
+        <div id="recommend"></div>
+
+        <div class="bar">
+            <div id="fill"></div>
+        </div>
+
+    </div>
+
+    <button id="reset" type="button">
+        ↻ รีเซ็ตการจำลอง
+    </button>
+
+    <p class="note">
+        ระบบเลือกตำแหน่งจาก 5 จุดทางเลือก
+        โดยทดลองทุกชุดที่เป็นไปได้
+        แล้วเลือกชุดที่ครอบคลุมช่วงแม่น้ำจำลองมากที่สุด
+        กำหนดแม่น้ำยาว 30 กิโลเมตร
+        และระยะครอบคลุมตามแนวแม่น้ำ ±2 กิโลเมตรต่อสถานี
+        ข้อมูลทั้งหมดเป็นสมมติฐานเพื่อการศึกษา
+        ไม่ใช่ผลตรวจสารหนูจริง
+        และไม่ใช่การรับรองความปลอดภัยของน้ำ
+    </p>
+
+</main>
+
+<script>
+
+(() => {
+
+    // ====================================
+    // 1. กำหนดค่าพื้นฐานของระบบ
+    // ====================================
+
+    const $ = id => document.getElementById(id);
+
+    const NS = "http://www.w3.org/2000/svg";
+
+    // ตำแหน่งสถานีตรวจเดิม (กิโลเมตร)
+
+    const existing = [0, 16, 30];
+
+    // ตำแหน่งสถานีที่สามารถเพิ่มได้
+
+    const candidates = [4, 8, 12, 20, 25];
+
+    // ความยาวแม่น้ำจำลอง
+
+    const length = 30;
+
+    // ระยะครอบคลุมต่อสถานี
+
+    const radius = 2;
+
+    const river = $("river");
+
+
+    // ====================================
+    // 2. ฟังก์ชันสร้างวัตถุ SVG
+    // ====================================
+
+    function el(tag, attrs, parent) {
+
+        const node = document.createElementNS(NS, tag);
+
+        Object.entries(attrs).forEach(([key, value]) => {
+            node.setAttribute(key, value);
+        });
+
+        parent.appendChild(node);
+
+        return node;
+    }
+
+
+    // ====================================
+    // 3. สร้างพื้นหลังแผนที่
+    // ====================================
+
+    for (let i = 0; i < 14; i++) {
+
+        el("path", {
+
+            d: `M ${i * 48 - 140} 0
+                Q ${i * 48 + 20} 210
+                ${i * 48 - 90} 440`,
+
+            fill: "none",
+            stroke: "#c1ceba",
+            "stroke-width": 1.5
+
+        }, $("terrain"));
+
+    }
+
+
+    // ====================================
+    // 4. สร้างตำแหน่งชุมชนจำลอง
+    // ====================================
+
+    const villages = [
+
+        [95, 170],
+        [205, 65],
+        [310, 325],
+        [440, 95],
+        [535, 235]
+
+    ];
+
+    villages.forEach(([x, y]) => {
+
+        el("path", {
+
+            d: `M ${x - 13} ${y}
+                L ${x} ${y - 12}
+                L ${x + 13} ${y}
+                H ${x + 9}
+                V ${y + 15}
+                H ${x - 9}
+                V ${y}
+                Z`,
+
+            fill: "#68778b"
+
+        }, $("villages"));
+
+    });
+
+
+    // ====================================
+    // 5. คำนวณความครอบคลุมของสถานี
+    // ====================================
+
+    function coverage(stations) {
+
+        const ranges = stations.map(s => [
+
+            Math.max(0, s - radius),
+
+            Math.min(length, s + radius)
+
+        ]).sort((a, b) => a[0] - b[0]);
+
+        let total = 0;
+
+        let end = 0;
+
+        for (const [a, b] of ranges) {
+
+            if (b > end) {
+
+                total += b - Math.max(a, end);
+
+                end = b;
+
+            }
+
+        }
+
+        return (total / length) * 100;
+
+    }
+
+
+    // ====================================
+    // 6. หลักการจัดหมู่ Combination
+    // ====================================
+
+    function combinations(
+        arr,
+        k,
+        start = 0,
+        prefix = [],
+        out = []
+    ) {
+
+        if (k === 0) {
+
+            out.push(prefix);
+
+            return out;
+
+        }
+
+        for (
+            let i = start;
+            i <= arr.length - k;
+            i++
+        ) {
+
+            combinations(
+
+                arr,
+
+                k - 1,
+
+                i + 1,
+
+                [...prefix, arr[i]],
+
+                out
+
+            );
+
+        }
+
+        return out;
+
+    }
+
+
+    // ====================================
+    // 7. อัลกอริทึมหาค่าเหมาะสมที่สุด
+    // Mathematical Optimization
+    // ====================================
+
+    function optimize(k) {
+
+        let best = [];
+
+        let score = -1;
+
+        const possibleGroups =
+            combinations(candidates, k);
+
+        for (const group of possibleGroups) {
+
+            const currentCoverage = coverage([
+
+                ...existing,
+
+                ...group
+
+            ]);
+
+            if (currentCoverage > score + 1e-9) {
+
+                score = currentCoverage;
+
+                best = group;
+
+            }
+
+        }
+
+        return {
+
+            best: best,
+
+            score: score
+
+        };
+
+    }
+
+
+    // ====================================
+    // 8. แสดงสถานีบนแผนที่
+    // ====================================
+
+    function drawPoint(
+        station,
+        color,
+        label,
+        selected
+    ) {
+
+        const position = river.getPointAtLength(
+
+            river.getTotalLength() *
+            station / length
+
+        );
+
+       
